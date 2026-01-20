@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>线性代数可视化平台</title>
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+    <style>
+        body { font-family: sans-serif; display: flex; flex-direction: column; align-items: center; padding: 20px; }
+        .matrix-input { margin-bottom: 20px; border: 1px solid #ccc; padding: 15px; border-radius: 8px; }
+        input { width: 50px; text-align: center; margin: 5px; }
+        #plot { width: 600px; height: 600px; }
+    </style>
+</head>
+<body>
+    <h1>线性代数几何变换演示</h1>
+    <div class="matrix-input">
+        <p>输入 2x2 变换矩阵 A:</p>
+        [ <input type="number" id="m00" value="1"> <input type="number" id="m01" value="0"> ] <br>
+        [ <input type="number" id="m10" value="0"> <input type="number" id="m11" value="1"> ] <br><br>
+        <button onclick="updateTransform()">应用线性变换</button>
+    </div>
+
+    <div id="plot"></div>
+    <div id="info" style="margin-top: 20px; max-width: 600px;"></div>
+
+    <script>
+        async function updateTransform() {
+            const matrix = [
+                [parseFloat(document.getElementById('m00').value), parseFloat(document.getElementById('m01').value)],
+                [parseFloat(document.getElementById('m10').value), parseFloat(document.getElementById('m11').value)]
+            ];
+
+            const response = await fetch('/calculate', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({matrix: matrix})
+            });
+            const data = await response.json();
+
+            if(data.success) {
+                const trace_orig_i = { x: [0, 1], y: [0, 0], mode: 'lines+markers', name: '原基向量 i', line: {dash: 'dot', color: 'gray'} };
+                const trace_orig_j = { x: [0, 0], y: [0, 1], mode: 'lines+markers', name: '原基向量 j', line: {dash: 'dot', color: 'gray'} };
+
+                const trace_new_i = { x: [0, data.transformed_i[0]], y: [0, data.transformed_i[1]], mode: 'lines+markers', name: '变换后 i-hat', line: {width: 4, color: 'red'} };
+                const trace_new_j = { x: [0, data.transformed_j[0]], y: [0, data.transformed_j[1]], mode: 'lines+markers', name: '变换后 j-hat', line: {width: 4, color: 'blue'} };
+
+                const layout = {
+                    xaxis: {range: [-5, 5], gridcolor: '#eee'},
+                    yaxis: {range: [-5, 5], gridcolor: '#eee'},
+                    title: '矩阵线性变换几何可视化'
+                };
+
+                Plotly.newPlot('plot', [trace_orig_i, trace_orig_j, trace_new_i, trace_new_j], layout);
+
+                document.getElementById('info').innerHTML = `
+                    <strong>特征值:</strong> ${data.eigenvalues.map(v => v.toFixed(2)).join(', ')} <br>
+                    <em>注：特征向量方向即变换中保持方向不变的直线。</em>
+                `;
+            }
+        }
+        updateTransform(); // 初始加载
+    </script>
+</body>
+</html>
